@@ -23,7 +23,11 @@
   function gtag(){dataLayer.push(arguments);}
   gtag('js', new Date());
 
-  gtag('config', 'G-ZJD2CTNX6L');
+  /* send_page_view is off here on purpose: this site is a single page
+     that switches views, so the page router further down sends one
+     virtual page view per view (with its own path) instead of the
+     automatic hit lumping every view under "/". */
+  gtag('config', 'G-ZJD2CTNX6L', { send_page_view: false });
 </script>
 <script>
 /* Set theme before paint: follow the system setting until the visitor toggles */
@@ -2026,6 +2030,39 @@ var PAGE_DESCS = {
   'demo-cafe': 'Demo Café — an example Starter package website build from Gatray Digital. Demo only.',
   'demo-trades': 'Demo Trades — an example Premium package website build from Gatray Digital, with work photos and FAQs. Demo only.'
 };
+/* Virtual page paths for Analytics: one distinct path per view, so
+   Analytics reports each view separately instead of lumping every
+   hit under "/". The demo paths use the demo businesses' names. */
+var PAGE_PATHS = {
+  home: '/',
+  services: '/services',
+  process: '/process',
+  work: '/example-builds',
+  pricing: '/pricing',
+  faq: '/faq',
+  quote: '/quote',
+  privacy: '/privacy',
+  terms: '/terms',
+  'demo-cafe': '/demo/bramble-cafe',
+  'demo-salon': '/demo/harlow-hair-studio',
+  'demo-trades': '/demo/mercer-plumbing'
+};
+var lastTrackedPage = null;
+function trackPageView(name){
+  if(name === lastTrackedPage) return;
+  var path = PAGE_PATHS[name];
+  if(!path) return;
+  try{
+    if(typeof window.gtag !== 'function') return;
+    lastTrackedPage = name;
+    var params = { page_path: path, page_title: document.title };
+    try{
+      var origin = window.location && window.location.origin;
+      if(origin && origin !== 'null') params.page_location = origin + path;
+    }catch(e){}
+    window.gtag('event', 'page_view', params);
+  }catch(e){ /* Analytics blocked or unavailable — never break the page */ }
+}
 var currentPage = null;
 function isPage(name){ return PAGES.indexOf(name) !== -1; }
 function pageFromHash(){
@@ -2054,6 +2091,9 @@ function showPage(name, pushHash){
   var ogt = document.getElementById('ogTitle'); if(ogt) ogt.setAttribute('content', document.title);
   var twt = document.getElementById('twTitle'); if(twt) twt.setAttribute('content', document.title);
   currentPage = name;
+  /* Tell Analytics this view was opened (title is already updated
+     above, so the hit carries the right page title and path). */
+  trackPageView(name);
   closeMenu();
   window.scrollTo({ top: 0, behavior: 'auto' });
   if(pushHash && window.location.hash !== '#' + name){
